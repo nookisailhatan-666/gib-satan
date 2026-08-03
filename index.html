@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gib Seytan</title>
+<meta name="theme-color" content="#0d0716">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gib Seytan">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Exo+2:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
@@ -350,7 +357,7 @@
   <section id="view-about" class="view">
     <div class="card">
       <div class="eyebrow">About Gib</div>
-      <div class="tenet-text">Gib is a nontheistic raccoon. Gib does not believe in the supernatural — Gib believes in touch, evidence, snacks, and the sovereignty of every fluffy body.</div>
+      <div class="tenet-text">Gib is a nontheistic raccoon. Gib does not believe in the supernatural or ouija boards. Gib believes in touch, evidence, snacks, and the sovereignty of every fluffy body.</div>
       <div class="prompt" style="margin-top:18px">
         Gib's hobbies include prying open the unopenable, selective washing (see Trash Tenet I), and really bad good movies — the kind where the shark is rubber, the acting is cardboard, and the heart is enormous. Gib has seen them all. Gib has cried at several.
         <br><br>
@@ -424,10 +431,27 @@ const FACTS = [
 let state = { entries: [], practiced: [] };
 let dirty = false;
 
+// Auto-save on this device when browser storage is available (falls back to manual backups if not)
+const store = (()=>{ try{ const t='__gibtest'; localStorage.setItem(t,'1'); localStorage.removeItem(t); return window.localStorage; }catch(e){ return null; } })();
+if(store){
+  try{
+    const saved = JSON.parse(store.getItem('gibseytan') || 'null');
+    if(saved && Array.isArray(saved.entries)){
+      state = { entries: saved.entries, practiced: Array.isArray(saved.practiced) ? saved.practiced : [] };
+    }
+  }catch(e){}
+  document.getElementById('data-note').innerHTML =
+    'Your journal and tracker auto-save on this device. <em>Save my data</em> downloads a backup you can move to another device with <em>Load my data</em>.';
+}
+
 function markDirty(){
   dirty = true;
-  document.getElementById('data-note').innerHTML =
-    '<span class="dirty">You have unsaved changes.</span> Press <em>Save my data</em> before you leave to download a backup file, and <em>Load my data</em> next time to bring everything back.';
+  if(store){
+    try{ store.setItem('gibseytan', JSON.stringify(state)); dirty = false; }catch(e){}
+  }
+  document.getElementById('data-note').innerHTML = dirty
+    ? '<span class="dirty">You have unsaved changes.</span> Press <em>Save my data</em> before you leave to download a backup file, and <em>Load my data</em> next time to bring everything back.'
+    : 'Auto-saved on this device. <em>Save my data</em> downloads a backup you can move to another device with <em>Load my data</em>.';
 }
 
 function toast(msg){
@@ -775,6 +799,7 @@ document.getElementById('import-file').addEventListener('change', ev=>{
       if(!Array.isArray(data.entries)) throw new Error("bad shape");
       state = { entries: data.entries, practiced: Array.isArray(data.practiced) ? data.practiced : [] };
       dirty = false;
+      markDirty();
       refreshPracticedBtn(); renderJournal(); renderTracker();
       toast("Your data is back.");
     }catch(e){ toast("That file doesn't look like a Gib Seytan backup."); }
@@ -786,6 +811,11 @@ document.getElementById('import-file').addEventListener('change', ev=>{
 window.addEventListener('beforeunload', e=>{
   if(dirty){ e.preventDefault(); e.returnValue = ""; }
 });
+
+// PWA: register the service worker (only on the live https site)
+if('serviceWorker' in navigator && location.protocol === 'https:'){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
 </script>
 </body>
 </html>
